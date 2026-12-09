@@ -445,8 +445,7 @@ a.row:hover, button.row:hover, label.row:hover { border-color: var(--ink); }
 .q-steps li.is-now b { background: var(--ink); color: #fff; }
 .q-steps li.is-done { background: #E3F5EA; border-color: #9fd3b4; color: #1e4b31; }
 .q-steps li.is-done b { background: #2F8F5B; color: #fff; }
-.q-settings { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 700px) { .q-settings { grid-template-columns: repeat(3, 1fr); } }
+.q-settings { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 /* groups */
 .q-group { background: #fff; border: 1px solid var(--line); border-radius: var(--r-m); padding: 16px; display: flex; flex-direction: column; gap: 18px; }
 .q-ghead { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
@@ -538,3 +537,9 @@ button.q-ans:disabled { cursor: wait; opacity: .7; }
 .q-table td { padding: 9px 8px; border-bottom: 1px solid #EEF1F6; }
 .q-clock { font-variant-numeric: tabular-nums; color: var(--ink); }
 .q-time { margin: 0 0 12px; color: var(--muted); }
+.q-countdown { font-variant-numeric: tabular-nums; }
+.q-countdown.is-low, .q-deadline.is-low b { color: var(--red); }
+.q-countdown.is-low { font-weight: 700; animation: qPulse 1s ease-in-out infinite; }
+@keyframes qPulse { 50% { opacity: .55; } }
+.q-deadline { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff; border: 1.5px solid var(--sun); border-radius: var(--r-m); padding: 10px 14px; font-weight: 600; }
+.q-deadline b { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
