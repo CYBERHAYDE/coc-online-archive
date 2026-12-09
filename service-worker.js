@@ -1,7 +1,7 @@
 // Keeps the app opening offline. Every file is fetched fresh from the server whenever there is a
 // connection, so a release shows up on the very next open. The saved copy is only the offline fallback.
 // Server calls to Google are never cached.
-const VERSION = "coc-igbogbo-v16";
+const VERSION = "coc-igbogbo-v18";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.json",
   "js/core.js", "js/pwa.js", "js/auth.js", "js/views.js", "js/admin.js", "js/analytics.js", "js/duties.js", "js/photos.js", "js/hymns.js", "js/quiz.js", "js/main.js",
