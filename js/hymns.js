@@ -764,6 +764,10 @@
     const replace = !!$("#impReplace") && $("#impReplace").checked;
     err.textContent = "";
     el.disabled = true;
+    App.sheet.lock(true);
+    let wake = null;
+    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); } catch (e) { wake = null; }   // keep the screen awake so the phone does not pause the upload
+    const finish = () => { App.sheet.lock(false); if (wake) { try { wake.release(); } catch (e) { /* ignore */ } } };
     let saved = 0, empty = 0;
     // Songs are prepared and saved in groups of 10, so a hiccup late in a big upload loses at most one group and everything before it stays saved.
     let prepared = 0;
@@ -814,11 +818,14 @@
         }
       }
     } catch (e) {
+      finish();
       err.textContent = (saved ? saved + " saved before this problem. " : "No songs were saved. ") + (e.code === "SERVER" ? "The church server is overloaded right now, even after trying again. Wait a few minutes, then run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.network ? "The connection dropped, even after trying again. Check it and run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.message);
+      if (e.detail) err.textContent += " (Server said: " + e.detail + ")";
       el.disabled = false;
       if (saved) await App.sync();
       return;
     }
+    finish();
     App.sheet.close();
     App.toast(saved + " song" + (saved === 1 ? "" : "s") + " saved." + (empty ? " " + empty + " had only pictures and were skipped." : ""));
     await App.sync();
