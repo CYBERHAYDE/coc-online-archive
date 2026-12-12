@@ -728,7 +728,7 @@
         (x.warn ? '<p class="warn small">' + esc(x.warn) + "</p>" : "") +
         (x.slides.length ? "<details><summary>See the words</summary><pre>" + esc(previewText(x.slides)) + "</pre></details>" : "") + "</div></div>").join("") + "</div>" +
       '<p class="form-error" id="formError" role="alert"></p><div id="impProg" class="muted"></div>' +
-      '<div class="actions sticky-actions"><button type="button" class="btn" id="impSave" data-act="imp-save">Save ' + ok + " song" + (ok === 1 ? "" : "s") + "</button></div></div>");
+      '<div class="actions sticky-actions"><button type="button" class="btn" id="impSave" data-act="imp-save">Save ' + ok + " song" + (ok === 1 ? "" : "s") + "</button></div></div>", { sticky: true });
   }
   const refreshSaveLabel = () => {
     const n = imp.items.filter((x) => x.include).length;
@@ -745,7 +745,9 @@
 
   App.actions["imp-save"] = async (el) => {
     const todo = imp.items.filter((x) => x.include);
-    const err = $("#formError"), prog = $("#impProg");
+    const err = $("#formError"), progEl = $("#impProg"), saveBtn = el;
+    // Progress shows in two places: above the button, and on the button itself, so it can never be missed.
+    const prog = { set textContent(v) { if (progEl) progEl.textContent = v; if (saveBtn && saveBtn.isConnected) saveBtn.textContent = v; } };
     if (!todo.length) { err.textContent = "Nothing is ticked."; return; }
     const bad = todo.find((x) => !x.title.trim());
     if (bad) { err.textContent = "Every ticked song needs a title (" + bad.file + ")."; return; }
@@ -765,6 +767,7 @@
     err.textContent = "";
     el.disabled = true;
     App.sheet.lock(true);
+    if (progEl && progEl.scrollIntoView) progEl.scrollIntoView({ block: "nearest" });
     let wake = null;
     try { if (navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); } catch (e) { wake = null; }   // keep the screen awake so the phone does not pause the upload
     const finish = () => { App.sheet.lock(false); if (wake) { try { wake.release(); } catch (e) { /* ignore */ } } };
@@ -821,7 +824,7 @@
       finish();
       err.textContent = (saved ? saved + " saved before this problem. " : "No songs were saved. ") + (e.code === "SERVER" ? "The church server is overloaded right now, even after trying again. Wait a few minutes, then run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.network ? "The connection dropped, even after trying again. Check it and run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.message);
       if (e.detail) err.textContent += " (Server said: " + e.detail + ")";
-      el.disabled = false;
+      el.disabled = false; el.textContent = "Try again";
       if (saved) await App.sync();
       return;
     }
