@@ -216,13 +216,14 @@ window.App = (function () {
   });
 
   /* ---------- bottom sheet with back button support ---------- */
-  const sheet = { locked: false, open: false, pushed: false, expectPop: false, after: null, returnTo: null, onHide: null };
+  const sheet = { sticky: false, locked: false, open: false, pushed: false, expectPop: false, after: null, returnTo: null, onHide: null };
   const fireHide = () => { const f = sheet.onHide; sheet.onHide = null; if (f) { try { f(); } catch (e) { /* ignore */ } } };
   App.sheet = {
     isOpen: () => sheet.open,
     onHide: (fn) => { sheet.onHide = fn; },
     show(html, opts) {
       const root = $("#sheetRoot");
+      sheet.sticky = !!(opts && opts.sticky);      // a sticky sheet ignores taps outside it, so typing or scrolling can never lose the work
       root.classList.toggle("full", !!(opts && opts.full));
       $("#sheetBody").innerHTML = html;
       if (!sheet.open) {
@@ -275,6 +276,7 @@ window.App = (function () {
   };
   window.addEventListener("beforeunload", (e) => { if (sheet.locked) { e.preventDefault(); e.returnValue = ""; } });
   App.actions["sheet-close"] = () => App.sheet.close();
+  App.actions["sheet-backdrop"] = () => { if (!sheet.sticky) App.sheet.close(); };
   App.sheetHead = (title) => '<div class="sheet-head"><h2 id="sheetTitle">' + App.esc(title) + '</h2><button type="button" class="icon-btn" data-act="sheet-close" aria-label="Close">' + App.icon("x") + "</button></div>";
 
   /* ---------- server calls ---------- */
