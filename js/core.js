@@ -216,7 +216,7 @@ window.App = (function () {
   });
 
   /* ---------- bottom sheet with back button support ---------- */
-  const sheet = { open: false, pushed: false, expectPop: false, after: null, returnTo: null, onHide: null };
+  const sheet = { locked: false, open: false, pushed: false, expectPop: false, after: null, returnTo: null, onHide: null };
   const fireHide = () => { const f = sheet.onHide; sheet.onHide = null; if (f) { try { f(); } catch (e) { /* ignore */ } } };
   App.sheet = {
     isOpen: () => sheet.open,
@@ -237,7 +237,10 @@ window.App = (function () {
       const first = $("[autofocus], input:not([type=hidden]):not([type=file]), select, textarea", box);
       (first || box).focus({ preventScroll: true });
     },
+    // While locked (a long upload), tapping outside, Escape and the back button do not close the sheet.
+    lock(on) { sheet.locked = !!on; },
     close(after) {
+      if (sheet.locked) { App.toast("Please wait. This is still working.", { error: true }); return; }
       if (!sheet.open) { if (after) after(); return; }
       sheet.open = false;
       fireHide();
@@ -259,6 +262,7 @@ window.App = (function () {
         if (fn) fn();
         return true;
       }
+      if (sheet.open && sheet.locked) { try { history.pushState({ sheet: true }, ""); sheet.pushed = true; } catch (e) { /* ignore */ } return true; }
       if (sheet.open) {
         sheet.open = false; sheet.pushed = false;
         fireHide();
@@ -269,6 +273,7 @@ window.App = (function () {
       return false;
     }
   };
+  window.addEventListener("beforeunload", (e) => { if (sheet.locked) { e.preventDefault(); e.returnValue = ""; } });
   App.actions["sheet-close"] = () => App.sheet.close();
   App.sheetHead = (title) => '<div class="sheet-head"><h2 id="sheetTitle">' + App.esc(title) + '</h2><button type="button" class="icon-btn" data-act="sheet-close" aria-label="Close">' + App.icon("x") + "</button></div>";
 
@@ -290,7 +295,7 @@ window.App = (function () {
     if (!json || json.success === false) {
       const err = new Error((json && json.error) || "That didn't work. Try again.");
       err.code = json && json.code;
-      err.server = true;
+      err.server = true; err.detail = json && json.detail;
       if (err.code === "AUTH" && state.token && !opts.keepSession && App.auth) App.auth.expired();
       if (err.code === "MUST_CHANGE" && state.token && !opts.keepSession && App.auth) App.auth.forceChange();
       throw err;
