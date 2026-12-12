@@ -755,7 +755,7 @@
     const call = async (action, payload, opts) => {
       for (let attempt = 0; ; attempt++) {
         try { return await App.api(action, payload, opts); }
-        catch (e) { if (!e.network || attempt >= 2) throw e; prog.textContent = "The connection is slow. Trying again..."; await sleep(2500 * (attempt + 1)); }
+        catch (e) { if (!(e.network || e.code === "SERVER") || attempt >= 3) throw e; prog.textContent = "The church server is busy. Waiting a moment and trying again..."; await sleep(4000 * (attempt + 1)); }
       }
     };
     // Small batches: 10 songs, and never more than about 250,000 characters at once.
@@ -765,10 +765,9 @@
     err.textContent = "";
     el.disabled = true;
     let saved = 0, empty = 0;
-    // Step 1: get every song ready (pictures uploaded) with 3 songs and up to 4 picture requests going at the same time.
-    const ready = new Array(todo.length);
-    let nextSong = 0, prepared = 0;
-    const picGate = (() => { let active = 0; const wait = []; const go = () => { if (active < 4 && wait.length) { active++; wait.shift()(); } }; return (fn) => new Promise((res, rej) => { wait.push(() => fn().then(res, rej).then(() => { active--; go(); })); go(); }); })();
+    // Songs are prepared and saved in groups of 10, so a hiccup late in a big upload loses at most one group and everything before it stays saved.
+    let prepared = 0;
+    const picGate = (() => { let active = 0; const wait = []; const go = () => { if (active < 2 && wait.length) { active++; wait.shift()(); } }; return (fn) => new Promise((res, rej) => { wait.push(() => fn().then(res, rej).then(() => { active--; go(); })); go(); }); })();
     const prepare = async (x) => {
       const hasPics = withPics && x.media.length > 0;
       let slides = x.slides;
@@ -787,32 +786,35 @@
       }
       return { Number: x.number, Title: x.title, Type: x.type, Lyrics: slides.join("\n---\n") };
     };
-    const songWorker = async () => {
-      while (nextSong < todo.length) {
-        const i = nextSong++;
-        ready[i] = await prepare(todo[i]);
-        prepared++; prog.textContent = "Preparing " + prepared + " of " + todo.length + (withPics ? " (uploading the music)..." : "...");
-      }
-    };
+    const runId = Math.random().toString(36).slice(2, 10);
     try {
-      prog.textContent = "Preparing 0 of " + todo.length + "...";
-      await Promise.all([songWorker(), songWorker(), songWorker()]);
-      // Step 2: save in groups of 30, in the same order as the files.
-      const adds = [], edits = [];
-      todo.forEach((x, i) => { if (!ready[i]) empty++; else if (x.dupId && replace) edits.push({ id: x.dupId, data: ready[i] }); else adds.push(ready[i]); });
-      const runId = Math.random().toString(36).slice(2, 10), addBatches = batches(adds), editBatches = batches(edits);
-      for (let b = 0; b < addBatches.length; b++) {
-        prog.textContent = "Saving " + (saved + addBatches[b].length) + " of " + (adds.length + edits.length) + "...";
-        await call("addHymns", { items: addBatches[b], batchId: runId + "a" + b }, { timeout: 120000 });
-        saved += addBatches[b].length;
-      }
-      for (let b = 0; b < editBatches.length; b++) {
-        prog.textContent = "Replacing " + (saved - adds.length + editBatches[b].length) + " of " + edits.length + "...";
-        await call("updateHymns", { items: editBatches[b] }, { timeout: 120000 });
-        saved += editBatches[b].length;
+      let batchNo = 0;
+      for (let g = 0; g < todo.length; g += 10) {
+        const group = todo.slice(g, g + 10), ready = new Array(group.length);
+        let next = 0;
+        const worker = async () => {
+          while (next < group.length) {
+            const i = next++;
+            ready[i] = await prepare(group[i]);
+            prepared++; prog.textContent = "Preparing " + prepared + " of " + todo.length + (withPics ? " (uploading the music)..." : "...");
+          }
+        };
+        await Promise.all([worker(), worker()]);
+        const adds = [], edits = [];
+        group.forEach((x, i) => { if (!ready[i]) empty++; else if (x.dupId && replace) edits.push({ id: x.dupId, data: ready[i] }); else adds.push(ready[i]); });
+        for (const part of batches(adds)) {
+          prog.textContent = "Saving " + (saved + part.length) + " of " + todo.length + "...";
+          await call("addHymns", { items: part, batchId: runId + "a" + (batchNo++) }, { timeout: 120000 });
+          saved += part.length;
+        }
+        for (const part of batches(edits)) {
+          prog.textContent = "Replacing songs... " + (saved + part.length) + " of " + todo.length;
+          await call("updateHymns", { items: part }, { timeout: 120000 });
+          saved += part.length;
+        }
       }
     } catch (e) {
-      err.textContent = (saved ? saved + " saved before this problem. " : "No songs were saved. ") + (e.network ? "The connection dropped, even after trying again. Check it and run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.message);
+      err.textContent = (saved ? saved + " saved before this problem. " : "No songs were saved. ") + (e.code === "SERVER" ? "The church server is overloaded right now, even after trying again. Wait a few minutes, then run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.network ? "The connection dropped, even after trying again. Check it and run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.message);
       el.disabled = false;
       if (saved) await App.sync();
       return;
