@@ -750,6 +750,16 @@
     const bad = todo.find((x) => !x.title.trim());
     if (bad) { err.textContent = "Every ticked song needs a title (" + bad.file + ")."; return; }
     if (!state.online) { err.textContent = "You need a connection to upload songs."; return; }
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // A slow or dropped connection is retried twice before giving up. Adding songs carries a batch id, so a retry can never save a song twice.
+    const call = async (action, payload, opts) => {
+      for (let attempt = 0; ; attempt++) {
+        try { return await App.api(action, payload, opts); }
+        catch (e) { if (!e.network || attempt >= 2) throw e; prog.textContent = "The connection is slow. Trying again..."; await sleep(2500 * (attempt + 1)); }
+      }
+    };
+    // Small batches: 10 songs, and never more than about 250,000 characters at once.
+    const batches = (list) => { const out = []; let cur = [], size = 0; list.forEach((it) => { const n = JSON.stringify(it).length; if (cur.length && (cur.length >= 10 || size + n > 250000)) { out.push(cur); cur = []; size = 0; } cur.push(it); size += n; }); if (cur.length) out.push(cur); return out; };
     const withPics = !$("#impPics") || $("#impPics").checked;
     const replace = !!$("#impReplace") && $("#impReplace").checked;
     err.textContent = "";
@@ -767,7 +777,7 @@
         const groups = [];
         for (let k = 0; k < pics.length; k += 5) groups.push(k);
         await Promise.all(groups.map((k) => picGate(async () => {
-          const r = await App.api("uploadImages", { items: pics.slice(k, k + 5).map((p) => ({ mime: p.mime, data: p.b64 })) }, { timeout: 120000 });
+          const r = await call("uploadImages", { items: pics.slice(k, k + 5).map((p) => ({ mime: p.mime, data: p.b64 })) }, { timeout: 120000 });
           r.fileIds.forEach((id, j) => { ids[k + j] = id; });
         })));
         slides = slides.map((sl) => sl.replace(/^\[\[img:(\d+)\]\]$/gm, (m, n) => "[[img:" + ids[+n] + "]]"));
@@ -790,18 +800,19 @@
       // Step 2: save in groups of 30, in the same order as the files.
       const adds = [], edits = [];
       todo.forEach((x, i) => { if (!ready[i]) empty++; else if (x.dupId && replace) edits.push({ id: x.dupId, data: ready[i] }); else adds.push(ready[i]); });
-      for (let k = 0; k < adds.length; k += 30) {
-        prog.textContent = "Saving " + Math.min(adds.length, k + 30) + " of " + (adds.length + edits.length) + "...";
-        await App.api("addHymns", { items: adds.slice(k, k + 30) }, { timeout: 90000 });
-        saved += Math.min(30, adds.length - k);
+      const runId = Math.random().toString(36).slice(2, 10), addBatches = batches(adds), editBatches = batches(edits);
+      for (let b = 0; b < addBatches.length; b++) {
+        prog.textContent = "Saving " + (saved + addBatches[b].length) + " of " + (adds.length + edits.length) + "...";
+        await call("addHymns", { items: addBatches[b], batchId: runId + "a" + b }, { timeout: 120000 });
+        saved += addBatches[b].length;
       }
-      for (let k = 0; k < edits.length; k += 30) {
-        prog.textContent = "Replacing " + Math.min(edits.length, k + 30) + " of " + edits.length + "...";
-        await App.api("updateHymns", { items: edits.slice(k, k + 30) }, { timeout: 90000 });
-        saved += Math.min(30, edits.length - k);
+      for (let b = 0; b < editBatches.length; b++) {
+        prog.textContent = "Replacing " + (saved - adds.length + editBatches[b].length) + " of " + edits.length + "...";
+        await call("updateHymns", { items: editBatches[b] }, { timeout: 120000 });
+        saved += editBatches[b].length;
       }
     } catch (e) {
-      err.textContent = (saved ? saved + " saved before this problem. " : "Nothing was saved. ") + (e.network ? "The connection dropped. Check it and run Upload PowerPoints again. Use Replace for songs that were already saved." : e.message);
+      err.textContent = (saved ? saved + " saved before this problem. " : "No songs were saved. ") + (e.network ? "The connection dropped, even after trying again. Check it and run Upload PowerPoints again. Songs already saved will show as already there, so tick Replace for them." : e.message);
       el.disabled = false;
       if (saved) await App.sync();
       return;
