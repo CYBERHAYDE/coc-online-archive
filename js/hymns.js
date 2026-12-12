@@ -302,7 +302,7 @@
   }
   App.readPptx = readPptx;
 
-  // Pictures are shrunk on the phone before upload. Line art like music stays sharp at 1600 pixels wide.
+  // Pictures are shrunk on the phone before upload, to about 1100 pixels wide and under 120 KB, because they are stored in the church spreadsheet. Line art like music stays clear at that size.
   App.shrinkPicture = async (bytes, name) => {
     const ext = ((name.match(/\.(\w+)$/) || [])[1] || "").toLowerCase();
     const type = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml" }[ext] || "image/png";
@@ -310,18 +310,18 @@
     try {
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("A picture in that file couldn't be opened.")); i.src = url; });
       const w = img.naturalWidth || 1200, h = img.naturalHeight || 800;
-      let scale = Math.min(1, 1600 / w);
-      for (let n = 0; n < 5; n++) {
+      let scale = Math.min(1, 1100 / w);
+      for (let n = 0; n < 8; n++) {
         const c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
         const g = c.getContext("2d");
         g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
         g.drawImage(img, 0, 0, c.width, c.height);
         let data = c.toDataURL("image/png"), mime = "image/png";
-        if (data.length > 550000) { data = c.toDataURL("image/jpeg", n < 2 ? 0.88 : 0.75); mime = "image/jpeg"; }
+        if (data.length > 120000) { data = c.toDataURL("image/jpeg", n < 2 ? 0.7 : 0.55); mime = "image/jpeg"; }
         const b64 = data.split(",")[1];
-        if (b64.length < 800000) return { mime: mime, b64: b64 };
-        scale *= 0.75;
+        if (b64.length < 120000) return { mime: mime, b64: b64 };
+        scale *= 0.8;
       }
       throw new Error("A picture in that file is too large to send.");
     } finally { URL.revokeObjectURL(url); }
