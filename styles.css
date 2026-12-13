@@ -17,6 +17,8 @@
   --r-s: 6px; --r-m: 10px; --r-l: 18px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -110,8 +112,12 @@ span.avatar { cursor: inherit; }
 #view > * { min-width: 0; }
 
 .rail { display: none; }
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: var(--safe-bottom); }
-.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 2px; border: 0; background: none; color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 600; cursor: pointer; position: relative; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; background: #fff; border-top: 1px solid var(--line); padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
+.tab { flex: 1 1 0; min-width: 0; max-width: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 2px; border: 0; background: none; color: var(--muted); text-decoration: none; font-size: clamp(.62rem, 2.9vw, .78rem); font-weight: 600; cursor: pointer; position: relative; touch-action: manipulation; }
+.tab svg { flex: none; }
+.tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 1.2; }
+@media (max-width: 340px) { .tab svg { width: 21px; height: 21px; } .tab { padding-left: 0; padding-right: 0; } }
+@media (max-height: 480px) and (orientation: landscape) { .tab { min-height: 46px; flex-direction: row; gap: 6px; justify-content: center; } .tab svg { width: 20px; height: 20px; } #view { padding-bottom: calc(70px + var(--safe-bottom)); } .q-bar, .q-nav, .bb-sel { bottom: calc(52px + var(--safe-bottom)); } }
 .tab[aria-current="page"] { color: var(--ink); }
 .tab[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; background: var(--red); border-radius: 0 0 3px 3px; }
 
@@ -484,7 +490,7 @@ a.row:hover, button.row:hover, label.row:hover { border-color: var(--ink); }
 .q-text { font-family: var(--serif); font-size: clamp(1.15rem, 3.4vw, 1.4rem); font-weight: 600; line-height: 1.4; color: var(--ink); margin: 0; }
 .q-opts { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .q-ans { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; min-height: 56px; padding: 12px 14px; border: 1.5px solid var(--line); background: #fff; border-radius: var(--r-m); font-size: 1rem; color: var(--text); cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
-button.q-ans:hover:not(:disabled) { border-color: var(--ink); background: var(--sky-soft); }
+@media (hover: hover) { button.q-ans:hover:not(:disabled) { border-color: var(--ink); background: var(--sky-soft); } }
 button.q-ans:active:not(:disabled) { transform: scale(.985); }
 button.q-ans:disabled { cursor: wait; opacity: .7; }
 .q-ans.is-static { cursor: default; background: var(--paper); }
@@ -502,8 +508,8 @@ button.q-ans:disabled { cursor: wait; opacity: .7; }
 .q-qitem { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line, #e3e6ec); }
 .q-qitem:first-of-type { border-top: 0; padding-top: 0; }
 .q-qtext { margin: 0; font-weight: 600; }
-.q-nav { display: flex; gap: 10px; justify-content: space-between; position: sticky; bottom: calc(66px + var(--safe-bottom)); z-index: 4; padding: 10px 0; background: linear-gradient(rgba(241,244,248,0), var(--paper) 35%); }
-.q-nav .btn { flex: 1; max-width: 220px; }
+.q-nav { pointer-events: none; display: flex; gap: 10px; justify-content: space-between; position: sticky; bottom: calc(66px + var(--safe-bottom)); z-index: 4; padding: 10px 0; background: linear-gradient(rgba(241,244,248,0), var(--paper) 35%); }
+.q-nav .btn { flex: 1; max-width: 220px; pointer-events: auto; }
 .q-nav .btn:last-child { margin-left: auto; }
 @media (min-width: 900px) { .q-nav { bottom: 0; } }
 @media (hover: none) { .q-keys { display: none; } }
@@ -573,3 +579,6 @@ button.q-ans:disabled { cursor: wait; opacity: .7; }
 .bb-sel .btn-line { background: transparent; color: #fff; border-color: #fff; } .bb-sel .btn-quiet { color: #fff; }
 @media (min-width: 900px) { .bb-sel { bottom: 16px; } }
 .bb-planned { font-size: .9rem; }
+
+/* Taps register on the first touch: no double-tap-zoom delay on anything tappable */
+button, a, select, label, summary, [data-act], .q-ans, .row { touch-action: manipulation; }
