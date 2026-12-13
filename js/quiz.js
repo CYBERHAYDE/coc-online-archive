@@ -95,10 +95,17 @@
   const readResume = () => { try { const r = JSON.parse(localStorage.getItem(RKEY) || "null"); return r && r.who === who() ? r : null; } catch (e) { return null; } };
 
   /* ---------- drawing that keeps your place ---------- */
+  // A screen is never redrawn while a finger is on it. A redraw in the middle of a tap swaps the button
+  // for a new copy, and the tap is lost, which felt like having to press an answer several times.
+  let fingerDown = false, redrawLater = false;
+  const touchEnd = () => { if (!fingerDown) return; fingerDown = false; if (redrawLater) { redrawLater = false; setTimeout(() => draw(), 0); } };
+  document.addEventListener("pointerdown", () => { fingerDown = true; setTimeout(touchEnd, 4000); }, true);   // the timer is a safety net if the release is never seen
+  ["pointerup", "pointercancel", "touchend", "touchcancel", "click"].forEach((ev) => document.addEventListener(ev, () => setTimeout(touchEnd, 0), true));
   function draw(force) {
     if (state.route !== "quiz") return;
     const el = $("#view");
     if (!el) return;
+    if (fingerDown && !force) { redrawLater = true; return; }
     const inner = (SCREENS[Q.screen] || SCREENS.home)();
     const changed = Q.screen !== Q.lastScreen;
     if (!force && !changed && inner === Q.last) return;
