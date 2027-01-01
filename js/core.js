@@ -374,7 +374,7 @@ window.App = (function () {
     try {
       const res = await App.api("bootstrap");
       if (state.inflight > 0) return;   // an edit started while we waited, keep the local copy
-      const roleChanged = !state.user || state.user.role !== res.user.role;
+      const roleChanged = !state.user || state.user.role !== res.user.role || !!state.user.minutes !== !!res.user.minutes;
       state.user = res.user;
       const fresh = { Members: [], Attendance: [], Visitors: [], Prospects: [], Congregations: [], Announcements: [], History: [], SocialLinks: [], Hymns: [], Roster: [], DutyTypes: [] };
       state.data = Object.assign(fresh, res.data);
