@@ -410,6 +410,7 @@
         res.data.forEach((r) => { const rec = { rev: r.Rev, text: r.Lyrics }; lyr.set(r.ID, rec); App.idb.set("hymn:" + r.ID, rec); });
       }
       if (need.length && state.route === "hymns") V.hymns.fill();
+      await prefetchImages();
     } catch (e) { /* try again after the next sync */ } finally { prefetching = false; }
   };
 
@@ -486,6 +487,42 @@
   let imgChain = Promise.resolve();
   const MARK = /^\[\[img:([A-Za-z0-9_\-]{10,80})\]\]$/;
   const markersIn = (text) => String(text || "").split("\n").map((l) => MARK.exec(l.trim())).filter(Boolean).map((m) => m[1]);
+  async function prefetchImages() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const need = [];
+    for (const s of state.data.Hymns) {
+      const rec = lyr.get(s.ID);
+      for (const id of rec ? markersIn(rec.text) : []) if (!(await App.idb.get("himg:" + id))) need.push(id);
+    }
+    const worker = async () => {
+      while (need.length && state.online && state.token) {
+        const res = await App.api("getHymnImages", { ids: need.splice(0, 4) });
+        for (const [id, src] of Object.entries(res.images || {})) await App.idb.set("himg:" + id, src);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+  App.actions["hymn-download"] = async (el) => {
+    const s = App.byId("Hymns", el.dataset.id);
+    if (!s) return;
+    el.disabled = true;
+    try {
+      const text = await hymnText(s), ids = markersIn(text);
+      await fetchImages(ids);
+      if (ids.some((id) => !himg.has(id))) throw new Error("Some music pictures did not load. Check your connection and try again.");
+      const title = (s.Number ? s.Number + " " : "") + s.Title;
+      const body = slidesOf(text).map(slideHTML).join("<hr>");
+      const page = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) +
+        "</title><style>body{font:22px/1.5 serif;max-width:40em;margin:auto;padding:16px}.verse{white-space:pre-wrap}img{max-width:100%}</style><h1>" + esc(title) + "</h1>" + body;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([page], { type: "text/html" }));
+      a.download = title.replace(/[\\/:*?"<>|]+/g, " ") + ".html";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      App.toast("Saved to your downloads.");
+    } catch (e) { App.toast(e.message); }
+    el.disabled = false;
+  };
   function paintImages() {
     $$("[data-himg]").forEach((box) => {
       const src = himg.get(box.dataset.himg);
@@ -541,6 +578,7 @@
       '<button type="button" class="btn btn-small btn-line" data-act="reader-dark" id="rdDark"></button></div>';
     return '<div class="reader" id="reader"><div class="reader-bar"><div class="reader-top"><button type="button" class="icon-btn" data-act="sheet-close" aria-label="Close">' + icon("x") + "</button>" +
       '<h2 id="sheetTitle" class="reader-title">' + (h.Number ? '<span class="reader-no">' + esc(h.Number) + "</span> " : "") + esc(h.Title) + "</h2>" +
+      '<button type="button" class="btn btn-small btn-line" data-act="hymn-download" data-id="' + esc(h.ID) + '">Download</button>' +
       (App.isAdmin() ? '<button type="button" class="btn btn-small btn-line" data-act="hymn-edit" data-id="' + esc(h.ID) + '">Edit</button>' : "") + "</div>" + tools + "</div>" +
       '<div class="reader-body" id="readerBody"><p class="empty">Loading the words...</p></div>' +
       '<div class="reader-nav" id="readerNav"><button type="button" class="btn btn-line" data-act="reader-prev">Back</button><span id="readerCount" aria-live="polite"></span><button type="button" class="btn" data-act="reader-next">Next verse</button></div></div>';
