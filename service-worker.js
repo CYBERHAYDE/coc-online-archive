@@ -1,11 +1,11 @@
 // Keeps the app opening offline. Every file is fetched fresh from the server whenever there is a
 // connection, so a release shows up on the very next open. The saved copy is only the offline fallback.
 // Server calls to Google are never cached.
-const VERSION = "coc-igbogbo-v21";
+const VERSION = "coc-igbogbo-v22";
 const BIBLE = "coc-bible-v1";   // Bible books are kept in their own cache so an app update never wipes a version saved for offline
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.json",
-  "js/core.js", "js/pwa.js", "js/auth.js", "js/views.js", "js/admin.js", "js/analytics.js", "js/duties.js", "js/photos.js", "js/hymns.js", "js/quiz.js", "js/bible.js", "js/main.js", "bible/index.json",
+  "js/core.js", "js/pwa.js", "js/auth.js", "js/views.js", "js/admin.js", "js/analytics.js", "js/duties.js", "js/photos.js", "js/hymns.js", "js/quiz.js", "js/bible.js", "js/minutes.js", "js/main.js", "bible/index.json",
   "logo.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon.png"
 ];
 
