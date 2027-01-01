@@ -14,6 +14,7 @@
     bulletin: { title: "Bulletin", icon: "bulletin", group: "Church" },
     connect: { title: "Connect", icon: "connect", group: "Church" },
     nearby: { title: "Nearby churches", icon: "nearby", group: "Church" },
+    minutes: { title: "Minutes", icon: "bulletin", group: "Church", role: "minutes" },
     members: { title: "Members", icon: "members", group: "Admin", role: "admin" },
     attendance: { title: "Attendance", icon: "attendance", group: "Admin", role: "admin" },
     visitors: { title: "Visitors", icon: "visitors", group: "Admin", role: "admin" },
@@ -27,6 +28,7 @@
     if (!r) return false;
     if (r.role === "owner") return App.isOwner();
     if (r.role === "admin") return App.isAdmin();
+    if (r.role === "minutes") return App.isAdmin() || !!state.user.minutes;
     return true;
   };
   const visibleRoutes = () => Object.keys(ROUTES).filter(allowed);
