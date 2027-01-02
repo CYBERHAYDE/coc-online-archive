@@ -412,7 +412,7 @@
 
   function takeRowHTML(m, mk) {
     const present = !!mk && mk.Status !== "Absent", absent = !!mk && mk.Status === "Absent";
-    return '<div class="row att-row" data-member="' + esc(m.ID) + '">' + App.avatarHTML(m) + '<span class="row-main"><strong>' + esc(App.displayName(m)) + '</strong><span class="muted small">' + esc([m.Zone, m.Department].filter(Boolean).join("  |  ")) + "</span>" +
+    return '<div class="row att-row" data-member="' + esc(m.ID) + '">' + App.avatarHTML(m) + '<span class="row-main"><strong>' + esc(App.displayName(m)) + '</strong><span class="muted small">' + esc([App.isActiveMember(m) ? "" : m.Status, m.Zone, m.Department].filter(Boolean).join("  |  ")) + "</span>" +
       (absent ? '<span class="absent-note small">Absent' + (mk.Reason ? ": " + esc(mk.Reason) : ", no reason given") + "</span>" : "") + "</span>" +
       (present ? "" : '<button type="button" class="btn btn-small btn-line" data-act="att-reason" data-id="' + esc(m.ID) + '">' + (absent ? "Change" : "Absent?") + "</button>") +
       '<input type="checkbox" class="switch" data-change="att-toggle" data-id="' + esc(m.ID) + '"' + (present ? " checked" : "") + (App.isPending(m.ID) ? " disabled" : "") + ' aria-label="Present: ' + esc(App.fullName(m)) + '"></div>';
@@ -421,7 +421,7 @@
     const t = $("#tally");
     if (!t) return;
     const here = marks(A.date, A.service);
-    const scope = state.data.Members.filter((m) => App.isActiveMember(m) && inZone(m, A.zone));
+    const scope = state.data.Members.filter((m) => inZone(m, A.zone));
     let p = 0, ab = 0;
     scope.forEach((m) => { const mk = here.get(m.ID); if (mk) { if (mk.Status === "Absent") ab++; else p++; } });
     t.innerHTML = "<strong>" + p + "</strong> present, <strong>" + ab + "</strong> marked absent, " + (scope.length - p - ab) + " not marked yet" + (A.zone ? " in " + esc(A.zone) : "");
@@ -433,7 +433,7 @@
     }
     const here = marks(A.date, A.service), q = A.q.toLowerCase();
     A.zone = refill($('[data-change="att-zone"]'), "All zones", zonesList(), A.zone);
-    const shown = state.data.Members.filter((m) => App.isActiveMember(m) && inZone(m, A.zone) && matches(m, q)).sort((a, b) => App.fullName(a).localeCompare(App.fullName(b)));
+    const shown = state.data.Members.filter((m) => inZone(m, A.zone) && matches(m, q)).sort((a, b) => App.fullName(a).localeCompare(App.fullName(b)));
     tally();
     $("#takeList").innerHTML = shown.length ? shown.map((m) => takeRowHTML(m, here.get(m.ID))).join("") : emptyMsg(q, "Add members first, then you can mark who is present.");
   }
